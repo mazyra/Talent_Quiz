@@ -18,7 +18,7 @@ class AllQuestion extends Model
 
     public $timestamps = true;
 
-    // تعریف رابطه با مدل Option
+// تعریف رابطه با مدل Option
  // در مدل AllQuestion.php
 public function options()
 {

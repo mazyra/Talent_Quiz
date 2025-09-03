@@ -7,9 +7,12 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\QuizController;
-use App\Http\Controllers\MbtiQuizController;
+// use App\Http\Controllers\MbtiQuizController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\AdminResultController;
+use App\Http\Controllers\Mbti\QuizController as MbtiQuizController;
+
+
 
 /*
 |--------------------------------------------------------------------------
@@ -40,6 +43,15 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::post('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
 });
+
+//----------------------------------------------------------------------
+
+Route::prefix('mbti')->middleware(['auth'])->group(function () {
+    Route::get('/quiz/{quizId}', [MbtiQuizController::class, 'showQuiz'])->name('mbti.quiz.show');
+    Route::post('/quiz/{quizId}', [MbtiQuizController::class, 'submitAnswers'])->name('mbti.quiz.submit');
+});
+
+//-------------------------------------------------------------------------------
 
 // کوییزها (همه مسیرها با auth)
 Route::middleware(['auth'])->group(function () {
@@ -76,3 +88,9 @@ Route::get('/admin/results/{userId}/{quizId}', [AdminResultController::class, 's
 // مسیر لاگین (احراز هویت + ریدایرکت به quiz در صورت وجود)
 Route::get('/login', [RegisteredUserController::class, 'create'])->name('login');
 Route::post('/login', [RegisteredUserController::class, 'store']);
+
+
+
+
+
+

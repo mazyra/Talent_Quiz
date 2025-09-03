@@ -9,12 +9,12 @@ class MbtiAnswer extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'user_id', 'section', 'question_id', 'answer_value',
-    ];
+    protected $table = 'mbti_answers';
 
-    public function user()
-    {
-        return $this->belongsTo(User::class);
-    }
+    protected $fillable = [
+        'user_id',
+        'quiz_id',
+        'question_id',
+        'answer',
+    ];
 }
