@@ -259,9 +259,22 @@
     function updateProgress() {
         const total = document.querySelectorAll(".question").length;
         const answered = document.querySelectorAll('input[type="radio"]:checked').length;
-        const percent = Math.round((answered / total) * 100);
+
+        let percent = 0;
+
+        // ✅ برای MBTI (quizId = 4) پیشرفت بر اساس سوال جاری حساب بشه
+        @if ($quiz->id == 4)
+            const currentIndex = Array.from(document.querySelectorAll(".question")).indexOf(
+                sections[currentSection].querySelectorAll(".question")[currentQuestion]
+            );
+            percent = Math.round(((currentIndex + 1) / total) * 100);
+        @else
+            percent = Math.round((answered / total) * 100);
+        @endif
+
         document.getElementById("progress-percent").textContent = percent + "%";
     }
+
 
 let isTransitioning = false;
 
