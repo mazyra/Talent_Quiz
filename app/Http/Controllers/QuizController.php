@@ -98,10 +98,26 @@ public function submitAnswers(Request $request)
     $quiz = \App\Models\Quiz::find($quizId);
     $desResults = $quiz ? $quiz->des_results : null;
 
+    // اگر MBTI است، درصد هر trait را محاسبه کن
+    if ($quizId == 4) {
+        foreach ($results as $trait => &$data) {
+            $data = is_array($data) ? $data : ['score' => $data]; // مطمئن شو $data آرایه است
+            $maxScore = $maxScores[$trait] ?? 20; // پیش‌فرض 20
+            $data['percentage'] = round(($data['score'] / $maxScore) * 100);
+        }
+        unset($data);
+        $results['type'] = 'MBTI';
+    }
+
     $columns = \App\Models\QuizColumn::where('quiz_id', $quizId)->get()->keyBy('column_name');
 
     foreach ($results as $section => &$data) {
-        $data['description'] = $columns[$section]->talent_description ?? null;
+        if ($section === 'type') continue;
+
+        $data = is_array($data) ? $data : ['score' => $data]; // اگر آرایه نیست، آرایه بساز
+        $data['description'] = $columns[$section]->talent_description ?? '';
+        $data['suggestions'] = $data['suggestions'] ?? [];
+        $data['interpretation'] = $data['interpretation'] ?? '';
     }
     unset($data);
 
@@ -110,33 +126,15 @@ public function submitAnswers(Request $request)
                         ->get();
 
     $featuredPeople = \App\Models\FeaturedPerson::where('quiz_id', $quizId)->get();
-
     $featuredBooks = \App\Models\FeaturedBook::where('quiz_id', $quizId)->get();
 
-    if ($request->has('suggestions')) {
-        $suggestions = $request->input('suggestions');
-
-        foreach ($suggestions as $section => $suggestionText) {
-            \App\Models\TalentInsight::updateOrCreate(
-                [
-                    'quiz_id' => $quizId,
-                    'section' => $section,
-                ],
-                [
-                    'suggestions' => $suggestionText,
-                ]
-            );
-        }
-    }
-
-    // واکشی suggestions از دیتابیس برای ارسال به ویو
     $suggestionsFromDb = \App\Models\TalentInsight::where('quiz_id', $quizId)
                         ->pluck('suggestions', 'section')
                         ->toArray();
-$interpretationsFromDb = \App\Models\TalentInsight::where('quiz_id', $quizId)
-                    ->pluck('interpretation', 'section')
-                    ->toArray();
-                    \Log::info('Results from QuizService:', $results);
+
+    $interpretationsFromDb = \App\Models\TalentInsight::where('quiz_id', $quizId)
+                        ->pluck('interpretation', 'section')
+                        ->toArray();
 
     return view('quiz.results', [
         'user' => $user,
@@ -149,10 +147,13 @@ $interpretationsFromDb = \App\Models\TalentInsight::where('quiz_id', $quizId)
         'columns' => $columns,
         'featuredPeople' => $featuredPeople,
         'featuredBooks' => $featuredBooks,
-        'suggestions' => $suggestionsFromDb, // اضافه شد
+        'suggestions' => $suggestionsFromDb,
         'interpretations' => $interpretationsFromDb,
+        'quiz' => $quiz,
     ]);
 }
+
+
 
 
 

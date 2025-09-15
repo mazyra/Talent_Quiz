@@ -9,7 +9,7 @@ class InterpretationStrategyFactory
             1 => DefaultInterpretationStrategy::class,
             2 => Quiz2InterpretationStrategy ::class,
             3 => Quiz3InterpretationStrategy ::class,
-            // 4 => DefaultInterpretationStrategy::class,
+            4 => DefaultInterpretationStrategy::class,
             5 => Quiz5InterpretationStrategy ::class,
 
         ];
