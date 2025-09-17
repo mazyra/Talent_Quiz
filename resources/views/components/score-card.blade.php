@@ -7,117 +7,99 @@
     'featuredPeople' => [],
     'featuredBooks' => [],
     'suggestions' => [],
-    'interpretations' => [],
+    'interpretation' => '',
 ])
 
 @php
-    $score = $data['score'] ?? 0;
+    $score = is_array($data) && isset($data['score']) ? $data['score'] : (is_numeric($data) ? $data : 0);
     $max = ($quizId == 4) ? 100 : ($maxScores[$section] ?? 20);
     $percent = $max > 0 ? round(($score / $max) * 100) : 0;
+    $modalSuffix = md5($section);
 @endphp
 
-<div x-data="{ percent: {{ $percent }}, displayPercent: 0 }"
-     x-init="let interval = setInterval(() => {
-                if(displayPercent < percent) {
-                    displayPercent++;
-                } else {
-                    clearInterval(interval);
+<div x-data="{ loaded: false, percent: 0, showShimmer: true, displayPercent: 0 }"
+     x-init="
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting && !loaded) {
+                    loaded = true;
+                    showShimmer = false;
+                    percent = {{ $percent }};
+                    displayPercent = 0;
+                    $nextTick(() => {
+                        fillProgress('{{ $modalSuffix }}', percent);
+                        let interval = setInterval(() => {
+                            if(displayPercent < percent) displayPercent++;
+                            else clearInterval(interval);
+                        }, 20);
+                    });
+                    observer.disconnect();
                 }
-            }, 20)"
-     class="relative bg-white/80 backdrop-blur-xl rounded-2xl shadow-lg p-6 w-full max-w-xs text-center border border-gray-200 hover:scale-105 transition-transform duration-300">
+            });
+        }, { threshold: 0.5 });
+        observer.observe($el);
+        setTimeout(() => { showShimmer = false }, 2000);
+     "
+     class="bg-white/80 section-box pt-4 opacity-0 translate-y-8 transition-all duration-700 ease-out border border-orange-300 rounded-xl shadow-xl flex flex-col items-center w-full max-w-[230px] min-h-[250px] hover:scale-105">
 
-    {{-- 🔵 دایره درصد --}}
-    <div class="relative flex items-center justify-center mx-auto mb-4 w-32 h-32">
-        <svg class="transform -rotate-90 w-32 h-32">
-            <circle cx="64" cy="64" r="58" stroke="#e5e7eb" stroke-width="10" fill="none" />
-            <circle cx="64" cy="64" r="58"
-                    stroke="#04CCCC"
-                    stroke-width="10"
-                    fill="none"
-                    stroke-linecap="round"
-                    stroke-dasharray="364"
-                    :stroke-dashoffset="364 - (displayPercent / 100) * 364"
-                    style="transition: stroke-dashoffset 0.3s ease;" />
-        </svg>
-        <span class="absolute text-lg font-extrabold text-gray-800"
-              x-text="displayPercent + '%'"></span>
-    </div>
+    <p class="text-sm lg:text-lg font-bold text-[#1dd1a1] mb-1">{{ $section }}</p>
 
-    {{-- 📌 عنوان بخش --}}
-    <h5 class="text-base sm:text-lg font-bold text-gray-900 mb-2">
-        {{ $section }}
-    </h5>
+    {{-- شِیمر --}}
+    <template x-if="showShimmer">
+        <div class="relative w-16 h-16 sm:w-20 sm:h-20 shimmer">
+            <svg width="70" height="70" viewBox="0 0 120 120" class="rotate-90 drop-shadow-md">
+                <circle cx="60" cy="60" r="50" stroke="#f3f4f6" stroke-width="8" fill="none" />
+                <circle cx="60" cy="60" r="50" stroke="#f97316" stroke-width="8" fill="none"
+                        stroke-dasharray="314.16" stroke-dashoffset="314.16" stroke-linecap="round" />
+            </svg>
+        </div>
+    </template>
 
-    {{-- 📊 نمره --}}
-    <p class="text-sm text-gray-700 mb-3">
-        امتیاز: <span class="font-bold">{{ $score }}</span> / {{ $max }}
-    </p>
+    {{-- نمودار درصد --}}
+    <template x-if="!showShimmer && loaded">
+        <div class="relative w-20 h-20 sm:w-24 sm:h-24">
+            <svg viewBox="0 0 120 120" class="absolute inset-0 w-full h-full rotate-90 drop-shadow-md">
+                <defs>
+                    <linearGradient id="progressGradient_{{ $modalSuffix }}" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#1dd1a1" />
+                        <stop offset="100%" stop-color="#54a0ff" />
+                    </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="50" stroke="#f3f4f6" stroke-width="8" fill="none" />
+                <circle id="progressRing_{{ $modalSuffix }}" cx="60" cy="60" r="50" stroke="url(#progressGradient_{{ $modalSuffix }})"
+                        stroke-width="8" fill="none" stroke-dasharray="314.16" stroke-dashoffset="314.16" stroke-linecap="round" />
+            </svg>
+            <div class="absolute inset-0 flex items-center justify-center text-sm sm:text-md font-extrabold text-[#54a0ff]"
+                 x-text="displayPercent + '%'"></div>
+        </div>
+    </template>
 
-    {{-- 📖 توضیحات کوتاه --}}
-    @if($description)
-        <p class="text-xs text-gray-600 mb-3 line-clamp-3">
-            {{ $description }}
-        </p>
+    {{-- دکمه توضیح استعداد --}}
+    @if(!empty($description))
+        <button id="showDescriptionButton_{{ $modalSuffix }}" class="mt-2 px-4 py-2 bg-[#54a0ff] text-white text-xs sm:text-sm rounded-lg hover:bg-[#1dd1a1] transition">
+            📘 توضیح استعداد
+        </button>
     @endif
 
-    {{-- 🔍 دکمه جزئیات --}}
-    <button @click="$dispatch('open-modal', { id: 'modal-{{ Str::slug($section) }}' })"
-            class="px-4 py-2 bg-[#04CCCC] text-white text-xs sm:text-sm rounded-xl hover:bg-[#00a3a3] transition">
-        جزئیات بیشتر
-    </button>
-</div>
+    {{-- دکمه راهکارها --}}
+    @if(!empty($data['suggestions']) || count($featuredPeople) || count($featuredBooks))
+        <button id="showSolutionsButton_{{ $modalSuffix }}" class="mt-2 mb-4 px-4 py-2 bg-[#1dd1a1] text-white text-xs sm:text-sm rounded-lg hover:bg-[#54a0ff] transition">
+            💡 مشاهده راهکارها
+        </button>
+    @endif
 
-{{-- 📌 مودال جزئیات --}}
-<div x-data="{ open: false }"
-     x-on:open-modal.window="if($event.detail.id === 'modal-{{ Str::slug($section) }}') open = true"
-     x-show="open"
-     style="display: none"
-     class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-    <div class="bg-white rounded-2xl shadow-xl w-11/12 md:w-2/3 lg:w-1/2 p-6 relative">
-        <button @click="open = false" class="absolute top-3 right-3 text-gray-500 hover:text-gray-800">✖</button>
-
-        <h3 class="text-lg sm:text-xl font-bold text-gray-900 mb-4">
-            {{ $section }} - جزئیات
-        </h3>
-
-        @if($description)
-            <p class="text-sm text-gray-700 mb-4">{{ $description }}</p>
-        @endif
-
-        @if(!empty($suggestions))
-            <h4 class="text-sm font-semibold text-gray-800 mt-4 mb-2">🔑 پیشنهادها:</h4>
-            <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
-                @foreach($suggestions as $s)
-                    <li>{{ $s }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        @if(!empty($interpretations))
-            <h4 class="text-sm font-semibold text-gray-800 mt-4 mb-2">📌 تفسیرها:</h4>
-            <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
-                @foreach($interpretations as $i)
-                    <li>{{ $i }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        @if($featuredPeople->isNotEmpty())
-            <h4 class="text-sm font-semibold text-gray-800 mt-4 mb-2">👤 افراد شاخص:</h4>
-            <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
-                @foreach($featuredPeople as $p)
-                    <li>{{ $p->name }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        @if($featuredBooks->isNotEmpty())
-            <h4 class="text-sm font-semibold text-gray-800 mt-4 mb-2">📚 کتاب‌های پیشنهادی:</h4>
-            <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
-                @foreach($featuredBooks as $b)
-                    <li>{{ $b->title }}</li>
-                @endforeach
-            </ul>
-        @endif
-    </div>
+    {{-- مدال‌ها --}}
+    @include('components.score-card-modals', [
+        'descriptionModalId' => "descriptionModal_{$modalSuffix}",
+        'descriptionCloseId' => "closeModalDescription_{$modalSuffix}",
+        'descriptionButtonId' => "showDescriptionButton_{$modalSuffix}",
+        'solutionsModalId' => "solutionsModal_{$modalSuffix}",
+        'solutionsCloseId' => "closeModalButton_{$modalSuffix}",
+        'solutionsButtonId' => "showSolutionsButton_{$modalSuffix}",
+        'description' => $description,
+        'sectionBooks' => $featuredBooks,
+        'sectionPeople' => $featuredPeople,
+        'sectionSuggestions' => $data['suggestions'] ?? [],
+        'interpretationForSection' => $interpretation
+    ])
 </div>
